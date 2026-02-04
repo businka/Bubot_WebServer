@@ -12,8 +12,8 @@ from bubot.buject.OcfDevice.subtype.Device.Device import Device
 from bubot.buject.OcfDevice.subtype.Device.RedisQueueMixin import RedisQueueMixin
 from bubot.buject.OcfDevice.subtype.VirtualServer.VirtualServer import VirtualServer
 # from bubot.Catalog.Client.WebServer import API
-from bubot.core.DataBase.Mongo import Mongo as Storage
-# from bubot.core.DataBase.SqlLite import SqlLite as Storage
+from bubot.core.DataBase.Mongo import Mongo as MongoStorage
+from bubot.core.DataBase.SqlLite import SqlLite as SqlLiteStorage
 from bubot.core.FastStorage.Simple import SimpleFastStorage as FastStorage
 from bubot_helpers.ActionDecorator import async_action
 from bubot_helpers.ExtException import ExtException, ResourceNotAvailable
@@ -27,7 +27,6 @@ from .WsHandler import WsHandler
 from bubot_webserver import __version__ as device_version
 from ..OcfCloudTcpServer.OcfCloudTcpServer import OcfCloudTcpServer
 
-
 # from bson import ObjectId
 
 
@@ -38,6 +37,8 @@ from ..OcfCloudTcpServer.OcfCloudTcpServer import OcfCloudTcpServer
 # fast_storage = web.AppKey('fast_storage', FastStorage)
 # storage = web.AppKey('storage', Storage)
 # drivers = web.AppKey('drivers', list)
+
+storages = {"Mongo": MongoStorage, "SqlLite": SqlLiteStorage}
 
 
 class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMixin):
@@ -85,6 +86,14 @@ class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMi
 
     @async_action
     async def run_web_server(self, *, _action):
+        async def storage_connect():
+            storage_name = self.get_param('/oic/con', 'storage', 'Mongo')
+            try:
+                storage = storages[storage_name]
+            except KeyError:
+                raise ExtException(message='Storage not implemended',
+                                   detail=f'{storage_name}, use f{",".join(list(storages.keys()))}')
+            self.storage = await storage.connect(self)
 
         # self = cls.init_from_file(**kwargs)
         # self.save_config()
@@ -96,17 +105,21 @@ class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMi
             # ]
         )
         redis_url = self.get_param('/oic/con', 'redis_url', None)
+        need_auth = self.get_param('/oic/con', 'need_auth', True)
+        await storage_connect()
+
         if redis_url:
             self.redis = await aioredis.from_url(redis_url)
         app['device'] = self
+        app['need_auth'] = need_auth
         app['sessions'] = {}
         app['fast_storage'] = FastStorage()
-        self.storage = await Storage.connect(self)
         app['storage'] = self.storage
         app.middlewares.append(self.middleware_index)
         _session_storage = self.get_session_storage(app, self.get_param('/oic/con', 'session_storage', 'App'))
         setup(app, _session_storage)
-        app.middlewares.append(self.middleware_auth)
+        if need_auth:
+            app.middlewares.append(self.middleware_auth)
         app['drivers'] = _action.add_stat(find_drivers(log=self.log))
         self.set_param('/oic/mnt', 'drivers', app['drivers'])
         self.build_i18n(app['drivers'])
@@ -178,7 +191,7 @@ class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMi
             build_path = os.path.normpath(f'{i18n_dir}/{locale}.json')
             with open(build_path, "w", encoding='utf-8') as file:
                 try:
-                    json.dump(locales[locale], file, ensure_ascii=False)
+                    json.dump(locales[locale], file, ensure_ascii=False, indent=2)
                 except Exception as err:
                     self.log.error(f'Build locale {locale}: {str(err)}')
 
@@ -290,4 +303,3 @@ class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMi
             'Mongo': get_mongo_session_storage
         }
         return available[name]()
-
