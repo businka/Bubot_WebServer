@@ -90,6 +90,7 @@ class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMi
         # self.save_config()
         # self.log.info(f'{self.__class__.__name__} start up')
         app = web.Application(
+            client_max_size=self.get_param('/oic/con', 'client_max_size', 1024 ** 2 * 4)
             # middlewares=[
             #     self.middleware_auth,
             #     self.middleware_index
@@ -290,4 +291,3 @@ class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMi
             'Mongo': get_mongo_session_storage
         }
         return available[name]()
-
