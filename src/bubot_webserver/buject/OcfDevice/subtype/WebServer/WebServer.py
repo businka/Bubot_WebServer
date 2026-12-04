@@ -99,6 +99,7 @@ class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMi
         # self.save_config()
         # self.log.info(f'{self.__class__.__name__} start up')
         app = web.Application(
+            client_max_size=5 * 1024 ** 2
             # middlewares=[
             #     self.middleware_auth,
             #     self.middleware_index
