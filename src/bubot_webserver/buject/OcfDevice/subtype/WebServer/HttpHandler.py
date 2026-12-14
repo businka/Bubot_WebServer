@@ -183,7 +183,7 @@ class HttpHandler(web.View, ApiHandler):
             task = await self.prepare(self.request, device, obj_name, subtype, action, prefix, Response)
             response = _action.add_stat(await task)
             _action.set_end()
-            response.headers['stat'] = dumps(_action.stat, ensure_ascii=True)
+            # response.headers['stat'] = dumps(_action.stat, ensure_ascii=True)
             return response
         except Exception as err:
             err1 = ExtException(

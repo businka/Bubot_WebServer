@@ -30,7 +30,7 @@ setuptools.setup(
     install_requires=[
         'motor>=3',
         'redis>4.2',
-        'aiohttp',
+        'aiohttp>=3.13.3',
         'aiohttp-session>=2.9',
         'bubot_core>=4.1.0,<4.2',
     ]

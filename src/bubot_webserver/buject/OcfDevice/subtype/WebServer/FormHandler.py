@@ -78,6 +78,7 @@ class FormHandler(web.View):
                 if not os.path.isdir(form_dir):
                     continue
                 cls._find_in_form_dir(package_name, obj_name, subtype, form_dir)
+        pass
 
     @classmethod
     def _find_in_form_dir(cls, package_name, obj_name, subtype, form_dir):
