@@ -20,7 +20,6 @@ setuptools.setup(
     packages=setuptools.find_namespace_packages(where='src'),
     classifiers=[
         "Programming Language :: Python :: 3",
-        "License :: OSI Approved :: MIT License",
         "Operating System :: OS Independent",
         "Development Status :: 3 - Alpha",
         "Framework :: AsyncIO",
