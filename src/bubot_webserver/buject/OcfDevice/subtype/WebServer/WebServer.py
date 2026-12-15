@@ -98,8 +98,9 @@ class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMi
         # self = cls.init_from_file(**kwargs)
         # self.save_config()
         # self.log.info(f'{self.__class__.__name__} start up')
+        client_max_size = self.get_param('/oic/con', 'client_max_size', 4)
         app = web.Application(
-            client_max_size=5 * 1024 ** 2
+            client_max_size=client_max_size * 1024 ** 2 * 4
             # middlewares=[
             #     self.middleware_auth,
             #     self.middleware_index
@@ -116,6 +117,7 @@ class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMi
         app['sessions'] = {}
         app['fast_storage'] = FastStorage()
         app['storage'] = self.storage
+        app.middlewares.append(self.middleware_set_client_max_size)
         app.middlewares.append(self.middleware_index)
         _session_storage = self.get_session_storage(app, self.get_param('/oic/con', 'session_storage', 'App'))
         setup(app, _session_storage)
@@ -263,6 +265,15 @@ class WebServer(OcfCloudTcpServer, RedisQueueMixin, VirtualServer):  # , QueueMi
     # def get_schema_by_rt(self, rt):
     #     json_schema = JsonSchema4(cache=self.cache_schemas, dir=self.schemas_dir)
     #     return json_schema.load_from_rt(rt)
+
+    @staticmethod
+    @web.middleware
+    async def middleware_set_client_max_size(request, handler):
+        # Устанавливаем лимит для этого конкретного запроса
+        # Используем приватный атрибут, т.к. clone() создаст новый объект,
+        # а нам нужно изменить текущий
+        request._client_max_size = 1024 ** 2 * 4  # 4 МБ
+        return await handler(request)
 
     async def on_notify_response(self, message, answer):
         try:
